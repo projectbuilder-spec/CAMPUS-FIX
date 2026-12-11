@@ -1,0 +1,9 @@
+{
+  "name": "CampusFix — JNNCE Smart Campus OS",
+  "short_name": "CampusFix",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0A1628",
+  "theme_color": "#2563EB",
+  "description": "One Campus. One Platform. Smarter JNNCE."
+}

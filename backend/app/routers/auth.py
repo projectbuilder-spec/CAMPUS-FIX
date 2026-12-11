@@ -1,0 +1,80 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+from app.core.database import get_db
+from app.core.security import verify_password, get_password_hash, create_access_token, get_current_user
+from app.models.models import User, Role, StudentProfile, AuditLog
+from app.schemas.schemas import UserRegister, UserLogin, Token, UserOut
+
+router = APIRouter(prefix="/api/auth", tags=["Authentication"])
+
+
+@router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+def register(payload: UserRegister, db: Session = Depends(get_db)):
+    existing = db.query(User).filter(User.email == payload.email).first()
+    if existing:
+        raise HTTPException(status_code=400, detail="Email already registered")
+
+    role = db.query(Role).filter(Role.name == payload.role.lower()).first()
+    if not role:
+        role = db.query(Role).filter(Role.name == "student").first()
+
+    user = User(
+        email=payload.email,
+        hashed_password=get_password_hash(payload.password),
+        full_name=payload.full_name,
+        role_id=role.id,
+        is_active=True,
+        is_verified=payload.email.endswith("@jnnce.ac.in"),
+    )
+    db.add(user)
+    db.flush()
+
+    if role.name == "student" and payload.usn:
+        db.add(StudentProfile(
+            user_id=user.id,
+            usn=payload.usn,
+            department_id=payload.department_id,
+            semester=payload.semester,
+            section=payload.section,
+        ))
+
+    db.add(AuditLog(user_id=user.id, action="USER_REGISTERED", resource_type="user", resource_id=str(user.id)))
+    db.commit()
+    db.refresh(user)
+
+    return UserOut(
+        id=user.id,
+        email=user.email,
+        full_name=user.full_name,
+        role_name=role.name,
+        is_active=user.is_active,
+        is_verified=user.is_verified,
+        points=user.points,
+        avatar_url=user.avatar_url,
+    )
+
+
+@router.post("/login", response_model=Token)
+def login(payload: UserLogin, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.email == payload.email, User.is_deleted == False).first()
+    if not user or not verify_password(payload.password, user.hashed_password):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
+
+    token = create_access_token(data={"sub": str(user.id), "role": user.role.name})
+    db.add(AuditLog(user_id=user.id, action="USER_LOGIN", resource_type="user", resource_id=str(user.id)))
+    db.commit()
+    return Token(access_token=token)
+
+
+@router.get("/me", response_model=UserOut)
+def get_me(current_user: User = Depends(get_current_user)):
+    return UserOut(
+        id=current_user.id,
+        email=current_user.email,
+        full_name=current_user.full_name,
+        role_name=current_user.role.name,
+        is_active=current_user.is_active,
+        is_verified=current_user.is_verified,
+        points=current_user.points,
+        avatar_url=current_user.avatar_url,
+    )
