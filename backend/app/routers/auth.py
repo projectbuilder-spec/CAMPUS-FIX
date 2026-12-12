@@ -1,11 +1,30 @@
+import random
+import smtplib
+from email.message import EmailMessage
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from pydantic import BaseModel, EmailStr, Field
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import verify_password, get_password_hash, create_access_token, get_current_user
 from app.models.models import User, Role, StudentProfile, AuditLog
 from app.schemas.schemas import UserRegister, UserLogin, Token, UserOut
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
+
+# In-memory OTP store: {email: {"code": "123456", "expires": datetime}}
+RESET_CODES: dict = {}
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    email: EmailStr
+    code: str = Field(min_length=6, max_length=6)
+    new_password: str = Field(min_length=6)
 
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
@@ -78,3 +97,51 @@ def get_me(current_user: User = Depends(get_current_user)):
         points=current_user.points,
         avatar_url=current_user.avatar_url,
     )
+
+
+@router.post("/forgot-password")
+def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.email == payload.email, User.is_deleted == False).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="No account found with that email")
+
+    code = f"{random.randint(100000, 999999)}"
+    RESET_CODES[payload.email] = {
+        "code": code,
+        "expires": datetime.now(timezone.utc) + timedelta(minutes=15),
+    }
+
+    if settings.SMTP_EMAIL and settings.SMTP_PASSWORD:
+        try:
+            msg = EmailMessage()
+            msg["Subject"] = "CampusFix Password Reset Code"
+            msg["From"] = settings.SMTP_EMAIL
+            msg["To"] = payload.email
+            msg.set_content(f"Your CampusFix password reset code is: {code}\n\nThis code expires in 15 minutes.")
+            with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
+                smtp.login(settings.SMTP_EMAIL, settings.SMTP_PASSWORD)
+                smtp.send_message(msg)
+            return {"message": "Verification code sent to your Gmail."}
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"Failed to send email: {str(exc)}")
+
+    return {
+        "message": "Verification code generated (configure SMTP_EMAIL & SMTP_PASSWORD in .env for live Gmail delivery).",
+        "dev_code": code,
+    }
+
+
+@router.post("/reset-password")
+def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
+    entry = RESET_CODES.get(payload.email)
+    if not entry or entry["code"] != payload.code or datetime.now(timezone.utc) > entry["expires"]:
+        raise HTTPException(status_code=400, detail="Invalid or expired verification code")
+
+    user = db.query(User).filter(User.email == payload.email, User.is_deleted == False).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    user.hashed_password = get_password_hash(payload.new_password)
+    db.commit()
+    RESET_CODES.pop(payload.email, None)
+    return {"message": "Password updated successfully. You can now sign in."}

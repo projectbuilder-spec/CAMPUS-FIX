@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     CLOUDINARY_URL: Optional[str] = None
     JAMS_BASE_URL: Optional[str] = None
     JAMS_API_KEY: Optional[str] = None
+    SMTP_EMAIL: Optional[str] = None
+    SMTP_PASSWORD: Optional[str] = None
 
     UPLOAD_DIR: str = "./uploads"
 

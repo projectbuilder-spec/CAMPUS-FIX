@@ -8,12 +8,16 @@ interface LandingAuthProps {
 }
 
 export const LandingAuth: React.FC<LandingAuthProps> = ({ onLoginSuccess }) => {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [usn, setUsn] = useState('');
   const [role, setRole] = useState('student');
+  const [resetCode, setResetCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [codeSent, setCodeSent] = useState(false);
+  const [infoMsg, setInfoMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -41,18 +45,30 @@ export const LandingAuth: React.FC<LandingAuthProps> = ({ onLoginSuccess }) => {
     }
   };
 
-  const quickDemoLogin = async (demoEmail: string) => {
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     setError('');
+    setInfoMsg('');
     setLoading(true);
     try {
-      const data = await apiFetch<{ access_token: string }>('/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ email: demoEmail, password: 'CampusFix@2026' }),
-      });
-      setToken(data.access_token);
-      onLoginSuccess();
+      if (!codeSent) {
+        const res = await apiFetch('/auth/forgot-password', {
+          method: 'POST',
+          body: JSON.stringify({ email }),
+        });
+        setCodeSent(true);
+        setInfoMsg(res.dev_code ? `${res.message} (Code: ${res.dev_code})` : res.message);
+      } else {
+        const res = await apiFetch('/auth/reset-password', {
+          method: 'POST',
+          body: JSON.stringify({ email, code: resetCode, new_password: newPassword }),
+        });
+        setInfoMsg(res.message);
+        setCodeSent(false);
+        setMode('login');
+      }
     } catch (err: any) {
-      setError(err.message || 'Demo login failed');
+      setError(err.message || 'Password reset failed');
     } finally {
       setLoading(false);
     }
@@ -130,7 +146,68 @@ export const LandingAuth: React.FC<LandingAuthProps> = ({ onLoginSuccess }) => {
                 {error}
               </div>
             )}
+            {infoMsg && (
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium">
+                {infoMsg}
+              </div>
+            )}
 
+            {mode === 'forgot' ? (
+              <form onSubmit={handleForgotSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Personal Email</label>
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@gmail.com"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none"
+                  />
+                </div>
+                {codeSent && (
+                  <>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">6-Digit Code</label>
+                      <input
+                        type="text"
+                        required
+                        value={resetCode}
+                        onChange={(e) => setResetCode(e.target.value)}
+                        placeholder="123456"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">New Password</label>
+                      <input
+                        type="password"
+                        required
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none"
+                      />
+                    </div>
+                  </>
+                )}
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full py-3 rounded-xl bg-electric-500 hover:bg-electric-600 text-white font-semibold text-sm flex items-center justify-center gap-2 transition disabled:opacity-60"
+                >
+                  {loading ? 'Please wait...' : codeSent ? 'Reset Password' : 'Send Verification Code'}
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setMode('login'); setCodeSent(false); setError(''); }}
+                  className="w-full text-xs font-semibold text-slate-500 hover:text-navy-900"
+                >
+                  Back to Sign In
+                </button>
+              </form>
+            ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               {mode === 'register' && (
                 <>
@@ -204,7 +281,17 @@ export const LandingAuth: React.FC<LandingAuthProps> = ({ onLoginSuccess }) => {
                 {loading ? 'Please wait...' : mode === 'login' ? 'Sign In to CampusFix' : 'Create Account'}
                 <ArrowRight className="w-4 h-4" />
               </button>
+              {mode === 'login' && (
+                <button
+                  type="button"
+                  onClick={() => { setMode('forgot'); setError(''); setInfoMsg(''); }}
+                  className="w-full text-xs font-semibold text-electric-600 hover:underline pt-1"
+                >
+                  Forgot Password? Get code in Gmail
+                </button>
+              )}
             </form>
+            )}
           </div>
         </div>
       </main>
