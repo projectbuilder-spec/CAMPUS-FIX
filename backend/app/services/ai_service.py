@@ -190,7 +190,8 @@ def campus_rag_chat(prompt: str, db: Session) -> Tuple[str, List[str]]:
                     ]
                     "generationConfig": {
                         "maxOutputTokens": 8192,
-                        "temperature": 0.4,
+                        "temperature": 0.3,
+                        "thinkingConfig": {"thinkingBudget": 4096},
                     },
                 },
                 timeout=30.0,
@@ -227,7 +228,8 @@ def campus_rag_chat(prompt: str, db: Session) -> Tuple[str, List[str]]:
                     "temperature": 0.2,
                     "generationConfig": {
                         "maxOutputTokens": 8192,
-                        "temperature": 0.4,
+                        "temperature": 0.3,
+                        "thinkingConfig": {"thinkingBudget": 4096},
                     },
                 },
                 timeout=30.0,
