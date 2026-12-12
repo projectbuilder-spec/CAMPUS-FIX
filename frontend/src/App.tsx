@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Home, PlusCircle, ClipboardList, MapPin, GraduationCap, Building2, BookOpen,
   Bus, Calendar, Briefcase, PackageSearch, ShoppingBag, Sparkles, Bell, User,
-  BarChart3, LogOut, Menu, X, ChevronLeft, ChevronRight, MessageSquare, Shield
+  BarChart3, LogOut, Menu, X, ChevronLeft, ChevronRight, MessageSquare, Shield, Sun, Moon
 } from 'lucide-react';
 import { apiFetch, clearToken, getToken } from './api/client';
 import { BrandLogo } from './components/BrandLogo';
@@ -68,14 +68,53 @@ const NAV_BY_ROLE: Record<string, NavItem[]> = {
   ],
 };
 
+const THEMES: Record<string, { name: string; gradient: string; badge: string; hero: string; dot: string }> = {
+  ocean: {
+    name: 'Ocean',
+    gradient: 'from-indigo-600 to-cyan-500',
+    badge: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-300',
+    hero: 'from-slate-950 via-indigo-950 to-cyan-900',
+    dot: 'bg-cyan-400',
+  },
+  aurora: {
+    name: 'Aurora',
+    gradient: 'from-emerald-500 to-teal-500',
+    badge: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300',
+    hero: 'from-slate-950 via-emerald-950 to-teal-900',
+    dot: 'bg-emerald-400',
+  },
+  sunset: {
+    name: 'Sunset',
+    gradient: 'from-rose-500 to-amber-500',
+    badge: 'bg-rose-500/10 text-rose-600 dark:text-rose-300',
+    hero: 'from-slate-950 via-rose-950 to-amber-900',
+    dot: 'bg-amber-400',
+  },
+  cyber: {
+    name: 'Cyber',
+    gradient: 'from-fuchsia-600 to-violet-600',
+    badge: 'bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-300',
+    hero: 'from-slate-950 via-fuchsia-950 to-violet-900',
+    dot: 'bg-fuchsia-400',
+  },
+};
+
 export default function App() {
   const [user, setUser] = useState<any>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [activeTab, setActiveTab] = useState('home');
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
+  const [palette, setPalette] = useState('ocean');
   const [announcements, setAnnouncements] = useState<any[]>([]);
   const [notifications, setNotifications] = useState<any[]>([]);
+
+  const theme = THEMES[palette] || THEMES.ocean;
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+  }, [darkMode]);
 
   const loadSession = async () => {
     if (!getToken()) {
@@ -158,16 +197,16 @@ export default function App() {
     // Default Home / Dashboard
     return (
       <div className="space-y-6">
-        <div className="bg-gradient-to-r from-navy-900 to-navy-700 rounded-3xl p-6 sm:p-8 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
+        <div className={`bg-gradient-to-r ${theme.hero} rounded-3xl p-6 sm:p-8 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl border border-white/10`}>
           <div>
-            <p className="text-cyanaccent-400 text-xs font-semibold uppercase tracking-wider">JNNCE Smart Campus OS</p>
+            <p className="text-white/70 text-xs font-semibold uppercase tracking-wider">JNNCE Smart Campus OS</p>
             <h1 className="text-2xl sm:text-3xl font-bold mt-1">Welcome back, {user.full_name}</h1>
             <p className="text-slate-300 text-sm mt-1">One Campus. One Platform. Smarter JNNCE.</p>
           </div>
           {user.role_name === 'student' && (
             <button
               onClick={() => setActiveTab('report')}
-              className="px-5 py-3 rounded-xl bg-electric-500 hover:bg-electric-600 text-white font-semibold text-sm flex items-center gap-2 shrink-0"
+              className={`px-5 py-3 rounded-xl bg-gradient-to-r ${theme.gradient} text-white font-semibold text-sm flex items-center gap-2 shrink-0 shadow-lg transition-all active:scale-95`}
             >
               <PlusCircle className="w-4 h-4" /> Report an Issue
             </button>
@@ -214,9 +253,9 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 dark:text-slate-100 flex transition-colors duration-200">
       {/* Desktop Sidebar */}
-      <aside className={`hidden md:flex flex-col bg-navy-900 text-white transition-all duration-200 ${collapsed ? 'w-20' : 'w-64'} shrink-0`}>
+      <aside className={`hidden md:flex flex-col bg-slate-950 text-white border-r border-slate-800/80 transition-all duration-200 ${collapsed ? 'w-20' : 'w-64'} shrink-0`}>
         <div className="p-4 flex items-center justify-between border-b border-white/10">
           {!collapsed && <BrandLogo light size="sm" />}
           <button onClick={() => setCollapsed(!collapsed)} className="p-1.5 rounded-lg hover:bg-white/10 text-slate-300">
@@ -230,8 +269,8 @@ export default function App() {
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
-                  active ? 'bg-electric-500 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${
+                  active ? `bg-gradient-to-r ${theme.gradient} text-white shadow-md` : 'text-slate-300 hover:bg-white/10 hover:text-white'
                 }`}
               >
                 <item.icon className="w-4 h-4 shrink-0" />
@@ -283,21 +322,29 @@ export default function App() {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0 pb-16 md:pb-0">
-        <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3.5 flex items-center justify-between sticky top-0 z-30">
+        <header className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3.5 flex items-center justify-between sticky top-0 z-30 transition-colors">
           <div className="flex items-center gap-3">
-            <button onClick={() => setMobileOpen(true)} className="md:hidden p-2 rounded-lg hover:bg-slate-100">
-              <Menu className="w-5 h-5 text-navy-900" />
+            <button onClick={() => setMobileOpen(true)} className="md:hidden p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+              <Menu className="w-5 h-5 text-navy-900 dark:text-white" />
             </button>
-            <span className="text-sm font-semibold text-navy-900 capitalize">{activeTab.replace('-', ' ')}</span>
+            <span className="text-sm font-semibold text-navy-900 dark:text-white capitalize">{activeTab.replace('-', ' ')}</span>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-electric-500/10 text-electric-600 uppercase">
+            <button
+              onClick={() => setDarkMode(!darkMode)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:scale-105 transition-all"
+              title="Toggle Theme"
+            >
+              {darkMode ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-electric-600" />}
+              <span>{darkMode ? 'Bright' : 'Dark'}</span>
+            </button>
+            <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${theme.badge} uppercase`}>
               {user.role_name}
             </span>
-            <button onClick={() => setActiveTab('notifications')} className="p-2 rounded-xl hover:bg-slate-100 relative">
-              <Bell className="w-4 h-4 text-slate-600" />
+            <button onClick={() => setActiveTab('notifications')} className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 relative">
+              <Bell className="w-4 h-4 text-slate-600 dark:text-slate-300" />
               {notifications.some((n) => !n.is_read) && (
-                <span className="w-2 h-2 rounded-full bg-electric-500 absolute top-1.5 right-1.5" />
+                <span className="w-2 h-2 rounded-full bg-indigo-500 absolute top-1.5 right-1.5" />
               )}
             </button>
           </div>

@@ -106,6 +106,28 @@ def campus_rag_chat(prompt: str, db: Session) -> Tuple[str, List[str]]:
             for a in anns:
                 snippets.append(f"- **{a.title}** ({a.category}): {a.content[:180]}")
 
+    if any(k in q for k in ["jnnce", "college", "established", "naac", "vtu", "aicte", "nes", "contact", "phone", "address", "email", "library", "idea lab", "techzone", "janvey", "intake", "course", "ug", "pg", "mba", "mca", "alumni"]):
+        sources.append("JNNCE Official College Profile")
+        snippets.append(
+            "JNNCE (Jawaharlal Nehru New College of Engineering), Navule, Shivamogga – 577204, Karnataka. "
+            "Est. 1980 by National Education Society (NES). Affiliated to VTU Belagavi, AICTE approved, NAAC A Grade, ~39 acres, 20,000+ alumni. "
+            "Contacts: Phone 08182-268800 | Principal Office 08182-225341 | Email principal@jnnce.ac.in | Website jnnce.ac.in.\n"
+            "UG Intakes: CSE (240), ISE (180), ECE (120), AIML (120), Civil (60), Mechanical (60), EEE (60), ETE (60), CSE Data Science (60), Robotics & AI (60). PG: MBA, MCA.\n"
+            "Library: 2,049.03 sq.m, Lending 9:30 AM–5:30 PM, Reference 8 AM–8 PM (9:30 PM during exams), e-Lib automation.\n"
+            "Research & Innovation: JNNRIC, AICTE Idea Lab, VTU Skill Lab, JNNCART, NAIN, VTU Consortium.\n"
+            "Fests: Techzone (Technical), JANVEY (Sports & Cultural)."
+        )
+
+    if any(k in q for k in ["principal", "dean", "hod", "head", "department", "faculty", "vijaya", "sathyanarayana", "civil", "mechanical", "cse", "ise", "ece", "eee", "aiml", "robotics", "data science", "mba", "mca"]):
+        sources.append("JNNCE Key Functionaries & Departments")
+        snippets.append(
+            "JNNCE Administration: Principal: Dr. Y. Vijaya Kumar | Dean (Research & Development): Dr. Sathyanarayana S. V.\n"
+            "Department Heads (HODs): Civil: Dr. Karthika B. S. | Mechanical: Dr. Amith Kumar S. J. | "
+            "EEE: Dr. H. B. Suresh | ECE: Dr. Pramod Kumar S. | CSE: Dr. Jalesh Kumar | ISE: Dr. Raghavendra R. J. | "
+            "ETE: Dr. S. Surendra | AIML: Dr. Chetan K. R. | Robotics & AI: Dr. Basappaji K. M. | "
+            "CSE – Data Science: Dr. Manjula G. R. | MBA: Dr. C. Srikanth | MCA: Dr. Hemanth Kumar."
+        )
+
     if any(k in q for k in ["bus", "transport", "route", "pickup", "timing", "supervisor", "praveen", "bhadravathi", "shivamogga"]):
         sources.append("JNNCE Transport Department (2026-27)")
         snippets.append(
@@ -144,6 +166,37 @@ def campus_rag_chat(prompt: str, db: Session) -> Tuple[str, List[str]]:
     else:
         base_context = "\n".join(snippets)
 
+    # If Gemini API key is configured, use gemini-2.5-flash grounded in JNNCE context
+    if settings.GEMINI_API_KEY:
+        try:
+            resp = httpx.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={settings.GEMINI_API_KEY}",
+                headers={"Content-Type": "application/json"},
+                json={
+                    "contents": [
+                        {
+                            "parts": [
+                                {
+                                    "text": (
+                                        "You are CampusFix AI, an intelligent assistant, coding mentor, and placement coach for JNNCE Shivamogga students and faculty. "
+                                        "You can: (1) answer any JNNCE campus question, (2) guide JNNCE students on placements, DSA, resumes, and interviews, "
+                                        "(3) teach programming, write/debug code, and teach high-demand tech skills (AI/ML, Full-Stack, Cloud, DevOps, System Design). "
+                                        f"When relevant, use this JNNCE Campus Context:\n{base_context}\n\nQuestion: {prompt}"
+                                    )
+                                }
+                            ]
+                        }
+                    ]
+                },
+                timeout=6.0,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            ai_text = data["candidates"][0]["content"]["parts"][0]["text"]
+            return ai_text, sources + ["Google Gemini (gemini-3.5-flash-lite)"]
+        except Exception:
+            pass
+
     # If OpenAI (ChatGPT) API key is configured, use gpt-4o-mini grounded in JNNCE context
     if settings.OPENAI_API_KEY:
         try:
@@ -159,15 +212,16 @@ def campus_rag_chat(prompt: str, db: Session) -> Tuple[str, List[str]]:
                         {
                             "role": "system",
                             "content": (
-                                "You are CampusFix AI for JNNCE Shivamogga. Answer concisely using ONLY the "
-                                "authorized campus context below. If the answer is not in the context, say so clearly."
+                                "You are CampusFix AI, an intelligent assistant for JNNCE Shivamogga students and faculty. "
+                                "You can answer any general, academic, coding, or campus question like ChatGPT. "
+                                "When relevant, use the JNNCE campus context provided below."
                             ),
                         },
-                        {"role": "user", "content": f"Context:\n{base_context}\n\nQuestion: {prompt}"},
+                        {"role": "user", "content": f"JNNCE Campus Context:\n{base_context}\n\nQuestion: {prompt}"},
                     ],
                     "temperature": 0.2,
                 },
-                timeout=15.0,
+                timeout=6.0,
             )
             resp.raise_for_status()
             data = resp.json()

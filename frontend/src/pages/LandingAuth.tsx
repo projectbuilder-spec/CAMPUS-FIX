@@ -173,13 +173,13 @@ export const LandingAuth: React.FC<LandingAuthProps> = ({ onLoginSuccess }) => {
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">College Email</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Personal Email</label>
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@jnnce.ac.in"
+                  placeholder="you@gmail.com"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-electric-500 focus:border-electric-500 outline-none"
                 />
               </div>

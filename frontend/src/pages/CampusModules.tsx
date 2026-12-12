@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   MapPin, Sparkles, Send, ThumbsUp, BookOpen, Bus, Utensils,
-  Calendar, Briefcase, ShoppingBag, PackageSearch, Building2, MessageSquare
+  Calendar, Briefcase, ShoppingBag, PackageSearch, Building2, MessageSquare, Mic, Volume2
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { apiFetch } from '../api/client';
@@ -21,22 +21,14 @@ export const CampusMapPage: React.FC = () => {
         <p className="text-sm text-slate-500">Configurable campus locations. Administrators can update or verify official map coordinates.</p>
       </div>
       <div className="grid lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 relative h-96 overflow-hidden shadow-sm">
-          <div className="absolute inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:20px_20px] opacity-60" />
-          <div className="relative z-10 text-xs font-semibold text-slate-500 mb-2">Interactive JNNCE Campus Grid (Demo Layout)</div>
-          {buildings.map((b) => (
-            <button
-              key={b.id}
-              onClick={() => setSelected(b)}
-              style={{ left: `${b.map_x || 50}%`, top: `${b.map_y || 50}%` }}
-              className={`absolute -translate-x-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl text-xs font-semibold shadow-md flex items-center gap-1.5 transition ${
-                selected?.id === b.id ? 'bg-electric-500 text-white scale-105' : 'bg-white text-navy-900 border border-slate-200 hover:border-electric-500'
-              }`}
-            >
-              <MapPin className="w-3.5 h-3.5" />
-              {b.code}
-            </button>
-          ))}
+        <div className="lg:col-span-2 rounded-2xl border border-slate-700 overflow-hidden shadow-lg bg-slate-900 relative h-[450px]">
+          <iframe
+            title="JNNCE Satellite Map"
+            src="https://maps.google.com/maps?q=Jawaharlal+Nehru+New+College+of+Engineering,+Navule,+Shivamogga&t=k&z=18&ie=UTF8&iwloc=&output=embed"
+            className="w-full h-full border-0"
+            loading="lazy"
+            allowFullScreen
+          />
         </div>
         <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-sm">
           <h3 className="font-bold text-navy-900">Campus Locations</h3>
@@ -64,6 +56,33 @@ export const CampusAIPage: React.FC<{ role: string }> = ({ role }) => {
     { sender: 'ai', text: 'Hello! I am CampusFix AI for JNNCE Shivamogga. Ask me about announcements, transport routes, hostels, library books, or complaint procedures.' },
   ]);
   const [loading, setLoading] = useState(false);
+  const [listening, setListening] = useState(false);
+
+  const startVoiceInput = () => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert('Voice input is supported in Chrome/Edge browsers.');
+      return;
+    }
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'en-IN';
+    recognition.onstart = () => setListening(true);
+    recognition.onend = () => setListening(false);
+    recognition.onresult = (event: any) => {
+      const transcript = event.results[0][0].transcript;
+      setPrompt(transcript);
+    };
+    recognition.start();
+  };
+
+  const speakText = (text: string) => {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-IN';
+      window.speechSynthesis.speak(utterance);
+    }
+  };
 
   const sendPrompt = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,6 +120,16 @@ export const CampusAIPage: React.FC<{ role: string }> = ({ role }) => {
             <div key={idx} className={`flex ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
               <div className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm whitespace-pre-line ${m.sender === 'user' ? 'bg-electric-500 text-white' : 'bg-slate-100 text-navy-900'}`}>
                 {m.text}
+                {m.sender === 'ai' && (
+                  <button
+                    type="button"
+                    onClick={() => speakText(m.text)}
+                    className="ml-2 inline-flex items-center text-slate-400 hover:text-electric-600"
+                    title="Read aloud"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
                 {m.sources && m.sources.length > 0 && (
                   <div className="mt-2 pt-2 border-t border-slate-200/60 text-[11px] text-slate-500">
                     Sources: {m.sources.join(', ')}
@@ -112,11 +141,19 @@ export const CampusAIPage: React.FC<{ role: string }> = ({ role }) => {
           {loading && <div className="text-xs text-slate-400">CampusFix AI is thinking...</div>}
         </div>
         <form onSubmit={sendPrompt} className="p-4 border-t border-slate-200 flex gap-2">
+          <button
+            type="button"
+            onClick={startVoiceInput}
+            className={`px-3 py-2.5 rounded-xl border text-sm flex items-center justify-center transition ${listening ? 'bg-rose-500 text-white border-rose-500 animate-pulse' : 'border-slate-300 text-slate-600 hover:bg-slate-100'}`}
+            title="Voice Assistant"
+          >
+            <Mic className="w-4 h-4" />
+          </button>
           <input
             type="text"
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Ask about bus routes, library books, hostels, or announcements..."
+            placeholder="Ask about JNNCE, coding, placements, or high-demand tech skills..."
             className="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-electric-500"
           />
           <button type="submit" className="px-4 py-2.5 rounded-xl bg-electric-500 text-white font-semibold text-sm flex items-center gap-1.5">
@@ -344,32 +381,67 @@ export const GenericCampusModule: React.FC<{ moduleKey: string }> = ({ moduleKey
 
       {moduleKey === 'events' && (
         <>
-          <h2 className="text-2xl font-bold text-navy-900 flex items-center gap-2"><Calendar className="w-6 h-6 text-electric-500" /> Campus Events & Clubs</h2>
-          {data.events?.length === 0 ? (
-            <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">
-              No upcoming events scheduled yet. JNNCE Administration will publish upcoming events here.
-            </div>
-          ) : (
-            <div className="grid md:grid-cols-2 gap-4">
-              {data.events?.map((ev: any) => (
-                <div key={ev.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2">
-                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-electric-500/10 text-electric-600">{ev.event_type}</span>
-                  <h3 className="font-bold text-navy-900">{ev.title}</h3>
-                  <p className="text-xs text-slate-600">{ev.description}</p>
-                  <div className="flex justify-between items-center pt-2 text-xs text-slate-500">
-                    <span>{ev.venue} • {ev.event_date}</span>
-                    <button
-                      onClick={async () => {
-                        const res = await apiFetch(`/campus/events/${ev.id}/register`, { method: 'POST' });
-                        setMsg(`Registered! QR Token: ${res.qr_token}`);
-                      }}
-                      className="px-3 py-1.5 rounded-xl bg-navy-900 text-white font-semibold"
-                    >
-                      Register
-                    </button>
-                  </div>
+          <h2 className="text-2xl font-bold text-navy-900 flex items-center gap-2"><Calendar className="w-6 h-6 text-electric-500" /> JNNCE Events & Branch Fests</h2>
+          {data.structure && (
+            <div className="space-y-6">
+              <div>
+                <h3 className="font-bold text-navy-900 mb-3">A. Common College-Wide Events</h3>
+                <div className="grid md:grid-cols-3 gap-4">
+                  {data.structure.common.map((c: any) => (
+                    <div key={c.name} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2">
+                      <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-electric-500/10 text-electric-600">{c.type}</span>
+                      <h4 className="font-bold text-navy-900">{c.name}</h4>
+                      <p className="text-xs text-slate-600">{c.desc}</p>
+                      <a href={c.url} target="_blank" rel="noreferrer" className="inline-block text-xs font-semibold text-electric-600 hover:underline pt-1">
+                        Visit Official Page →
+                      </a>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </div>
+
+              <div>
+                <h3 className="font-bold text-navy-900 mb-3">B. Branch-Wise Events (Hackathon & Culturals)</h3>
+                <div className="grid md:grid-cols-2 gap-3">
+                  {data.structure.branches.map((b: any) => (
+                    <div key={b.code} className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-navy-900 text-white">{b.code}</span>
+                        <span className="font-bold text-sm text-navy-900">{b.name}</span>
+                      </div>
+                      <p className="text-xs text-slate-600"><strong>Hackathon:</strong> {b.hackathon}</p>
+                      <p className="text-xs text-slate-600"><strong>Culturals:</strong> {b.culturals}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {data.events?.length > 0 && (
+            <div className="space-y-3">
+              <h3 className="font-bold text-navy-900">Upcoming Admin-Published Events</h3>
+              <div className="grid md:grid-cols-2 gap-4">
+                {data.events.map((ev: any) => (
+                  <div key={ev.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2">
+                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-electric-500/10 text-electric-600">{ev.event_type}</span>
+                    <h3 className="font-bold text-navy-900">{ev.title}</h3>
+                    <p className="text-xs text-slate-600">{ev.description}</p>
+                    <div className="flex justify-between items-center pt-2 text-xs text-slate-500">
+                      <span>{ev.venue} • {ev.event_date}</span>
+                      <button
+                        onClick={async () => {
+                          const res = await apiFetch(`/campus/events/${ev.id}/register`, { method: 'POST' });
+                          setMsg(`Registered! QR Token: ${res.qr_token}`);
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-navy-900 text-white font-semibold"
+                      >
+                        Register
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </>

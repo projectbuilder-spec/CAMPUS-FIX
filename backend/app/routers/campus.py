@@ -65,11 +65,62 @@ def mark_notification_read(notif_id: int, db: Session = Depends(get_db), current
 
 @router.get("/departments")
 def list_departments(db: Session = Depends(get_db)):
+    official_depts = [
+        ("CE", "Civil Engineering", "Dr. Karthika B. S."),
+        ("ME", "Mechanical Engineering", "Dr. Amith Kumar S. J."),
+        ("EEE", "Electrical & Electronics Engineering", "Dr. H. B. Suresh"),
+        ("ECE", "Electronics & Communication Engineering", "Dr. Pramod Kumar S."),
+        ("CSE", "Computer Science & Engineering", "Dr. Jalesh Kumar"),
+        ("ISE", "Information Science & Engineering", "Dr. Raghavendra R. J."),
+        ("ETE", "Electronics & Telecommunication Engineering", "Dr. S. Surendra"),
+        ("AIML", "Artificial Intelligence & Machine Learning", "Dr. Chetan K. R."),
+        ("RAI", "Robotics & Artificial Intelligence", "Dr. Basappaji K. M."),
+        ("CSD", "CSE – Data Science", "Dr. Manjula G. R."),
+        ("MBA", "Master of Business Administration (MBA)", "Dr. C. Srikanth"),
+        ("MCA", "Master of Computer Applications (MCA)", "Dr. Hemanth Kumar"),
+    ]
+    existing = {d.code: d for d in db.query(Department).filter(Department.is_deleted == False).all()}
+    for code, name, hod in official_depts:
+        if code in existing:
+            existing[code].name = name
+            existing[code].hod_name = hod
+        else:
+            db.add(Department(code=code, name=name, hod_name=hod))
+    db.commit()
     return db.query(Department).filter(Department.is_deleted == False).all()
 
 
 @router.get("/buildings")
 def list_buildings(db: Session = Depends(get_db)):
+    official_buildings = [
+        ("JNNCE Cricket Ground", "CRK", "Sports & Cricket Ground", 52.0, 12.0, "JNNCE-CRK"),
+        ("Hostel Mess", "MES", "Central Hostel Mess", 20.0, 8.0, "JNNCE-MES"),
+        ("Tunga Hostel", "TNG", "Boys Hostel (3 Sharing)", 14.0, 22.0, "JNNCE-TNG"),
+        ("Civil Engineering Block", "CIV", "Department of Civil Engineering", 50.0, 30.0, "JNNCE-CIV"),
+        ("JNNCE Admin Block", "ADM", "Principal & Administration Office", 76.0, 34.0, "JNNCE-ADM"),
+        ("Canara Bank", "BNK", "Campus Bank & ATM", 70.0, 42.0, "JNNCE-BNK"),
+        ("Information Science Block", "ISE", "Department of Information Science & Engg.", 72.0, 50.0, "JNNCE-ISE"),
+        ("Telecommunications Block", "ETE", "Department of Electronics & Telecom", 75.0, 58.0, "JNNCE-ETE"),
+        ("JNNCE Library", "LIB", "Central Library & Digital Hub", 20.0, 52.0, "JNNCE-LIB"),
+        ("College Bus Stand", "BUS", "JNNCE Transport Pickup & Drop Point", 48.0, 58.0, "JNNCE-BUS"),
+        ("Electrical & Electronics Block", "EEE", "Department of EEE", 60.0, 54.0, "JNNCE-EEE"),
+        ("Computer Science Block", "CSE", "Department of Computer Science & Engg.", 82.0, 62.0, "JNNCE-CSE"),
+        ("Chemistry Block", "CHM", "Department of Chemistry & Basic Sciences", 72.0, 68.0, "JNNCE-CHM"),
+        ("Bhadra Hostel", "BHD", "1st Year Freshers Hostel", 40.0, 82.0, "JNNCE-BHD"),
+        ("Sharavathi Hostel", "SHR", "1 Single Sharing Hostel", 52.0, 82.0, "JNNCE-SHR"),
+        ("JNNCE Canteen & Guest House", "CNT", "Campus Canteen & Guest House", 68.0, 82.0, "JNNCE-CNT"),
+    ]
+    existing = db.query(Building).filter(Building.is_deleted == False).all()
+    existing_codes = {b.code for b in existing}
+    official_codes = {b[1] for b in official_buildings}
+    if existing_codes != official_codes:
+        for b in existing:
+            if b.code not in official_codes:
+                b.is_deleted = True
+        for name, code, desc, mx, my, qr in official_buildings:
+            if code not in existing_codes:
+                db.add(Building(name=name, code=code, description=desc, map_x=mx, map_y=my, qr_code=qr))
+        db.commit()
     return db.query(Building).filter(Building.is_deleted == False).all()
 
 
@@ -257,9 +308,29 @@ def reserve_book(book_id: int, db: Session = Depends(get_db), current_user: User
 
 @router.get("/events")
 def get_events(db: Session = Depends(get_db)):
+    event_structure = {
+        "common": [
+            {"name": "JANVEY", "type": "Cultural & Sports Fest", "desc": "Annual cultural and sports festival for all branches: dance, music, art, theatre, literary & sports.", "url": "https://janvey.jnnce.ac.in/"},
+            {"name": "TECHZONE", "type": "Technical Festival", "desc": "Common technical festival for engineering branches: competitions, projects, presentations & innovation.", "url": "https://jnnce.ac.in/techzone2025/"},
+            {"name": "IEEE EVENTS", "type": "IEEE Student Branch", "desc": "Anveshana, Mysterio, Plasma & Avishkaar — workshops, seminars, hackathons & technical talks.", "url": "https://www.jnnsb.jnnce.ac.in/"},
+        ],
+        "branches": [
+            {"code": "CSE", "name": "Computer Science & Engineering", "hackathon": "Software, coding, web development, AI & problem-solving", "culturals": "Dance, music, drama, arts & literary"},
+            {"code": "AIML", "name": "Artificial Intelligence & Machine Learning", "hackathon": "AI, ML, GenAI, computer vision & intelligent applications", "culturals": "Dance, music, drama, arts & literary"},
+            {"code": "ISE", "name": "Information Science & Engineering", "hackathon": "Full-stack development, cloud, databases & software solutions", "culturals": "Dance, music, drama, arts & literary"},
+            {"code": "ECE", "name": "Electronics & Communication Engineering", "hackathon": "Embedded systems, IoT, electronics & communication solutions", "culturals": "Dance, music, drama, arts & literary"},
+            {"code": "ETE", "name": "Electronics & Telecommunication Engineering", "hackathon": "Telecommunication, signal processing, IoT & electronics", "culturals": "Dance, music, drama, arts & literary"},
+            {"code": "EEE", "name": "Electrical & Electronics Engineering", "hackathon": "Smart grids, renewable energy, electrical systems & automation", "culturals": "Dance, music, drama, arts & literary"},
+            {"code": "ME", "name": "Mechanical Engineering", "hackathon": "Robotics, CAD, manufacturing, automation & mechanical design", "culturals": "Dance, music, drama, arts & literary"},
+            {"code": "CE", "name": "Civil Engineering", "hackathon": "Smart cities, sustainable construction, infrastructure & GIS", "culturals": "Dance, music, drama, arts & literary"},
+            {"code": "DS", "name": "Computer Science – Data Science", "hackathon": "Data analytics, visualization, predictive modelling & databases", "culturals": "Dance, music, drama, arts & literary"},
+            {"code": "RAI", "name": "Robotics & Artificial Intelligence", "hackathon": "Robotics, autonomous systems, AI & intelligent automation", "culturals": "Dance, music, drama, arts & literary"},
+        ],
+    }
     return {
         "events": db.query(Event).filter(Event.is_deleted == False).order_by(Event.created_at.desc()).all(),
         "clubs": db.query(Club).filter(Club.is_deleted == False).all(),
+        "structure": event_structure,
     }
 
 
