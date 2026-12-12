@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "https://campus-fix-m3vs.onrender.com/api/$1"
+    }
+  ]
+}
