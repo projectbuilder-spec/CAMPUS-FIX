@@ -2,7 +2,7 @@ import random
 import smtplib
 from email.message import EmailMessage
 from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, EmailStr, Field
 from app.core.config import settings
@@ -74,13 +74,20 @@ def register(payload: UserRegister, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=Token)
-def login(payload: UserLogin, db: Session = Depends(get_db)):
+def login(payload: UserLogin, request: Request, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == payload.email, User.is_deleted == False).first()
     if not user or not verify_password(payload.password, user.hashed_password):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
 
+    client_ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else "unknown")
     token = create_access_token(data={"sub": str(user.id), "role": user.role.name})
-    db.add(AuditLog(user_id=user.id, action="USER_LOGIN", resource_type="user", resource_id=str(user.id)))
+    db.add(AuditLog(
+        user_id=user.id,
+        action="USER_LOGIN",
+        resource_type="user",
+        resource_id=str(user.id),
+        details={"ip_address": client_ip},
+    ))
     db.commit()
     return Token(access_token=token)
 
@@ -118,7 +125,8 @@ def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db
             msg["From"] = settings.SMTP_EMAIL
             msg["To"] = payload.email
             msg.set_content(f"Your CampusFix password reset code is: {code}\n\nThis code expires in 15 minutes.")
-            with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
+            with smtplib.SMTP("smtp.gmail.com", 587, timeout=10) as smtp:
+                smtp.starttls()
                 smtp.login(settings.SMTP_EMAIL, settings.SMTP_PASSWORD)
                 smtp.send_message(msg)
             return {"message": "Verification code sent to your Gmail."}

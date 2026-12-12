@@ -188,8 +188,12 @@ def campus_rag_chat(prompt: str, db: Session) -> Tuple[str, List[str]]:
                             ]
                         }
                     ]
+                    "generationConfig": {
+                        "maxOutputTokens": 8192,
+                        "temperature": 0.4,
+                    },
                 },
-                timeout=6.0,
+                timeout=30.0,
             )
             resp.raise_for_status()
             data = resp.json()
@@ -221,8 +225,12 @@ def campus_rag_chat(prompt: str, db: Session) -> Tuple[str, List[str]]:
                         {"role": "user", "content": f"JNNCE Campus Context:\n{base_context}\n\nQuestion: {prompt}"},
                     ],
                     "temperature": 0.2,
+                    "generationConfig": {
+                        "maxOutputTokens": 8192,
+                        "temperature": 0.4,
+                    },
                 },
-                timeout=6.0,
+                timeout=30.0,
             )
             resp.raise_for_status()
             data = resp.json()
